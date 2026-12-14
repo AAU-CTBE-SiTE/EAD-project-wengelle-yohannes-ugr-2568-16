@@ -22,4 +22,6 @@ public class Expense {
     private BigDecimal amount;
 
     private LocalDate date;
+
+
 }

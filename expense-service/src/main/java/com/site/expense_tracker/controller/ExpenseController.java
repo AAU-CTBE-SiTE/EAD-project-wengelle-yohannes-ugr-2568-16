@@ -2,6 +2,7 @@ package com.site.expense_tracker.controller;
 
 import com.site.expense_tracker.model.Expense;
 import com.site.expense_tracker.service.ExpenseService;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -39,7 +40,8 @@ public class ExpenseController {
     }
 
     @DeleteMapping("/{id}")
-    public void deleteExpense(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteExpense(@PathVariable Long id) {
         expenseService.deleteExpense(id);
+        return ResponseEntity.noContent().build();
     }
 }

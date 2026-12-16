@@ -1,4 +1,3 @@
-
 package com.site.category_service.model;
 
 import jakarta.persistence.Entity;
@@ -20,4 +19,6 @@ public class Category {
     private String name;
 
     private String description;
+
+    private boolean isDefault;
 }

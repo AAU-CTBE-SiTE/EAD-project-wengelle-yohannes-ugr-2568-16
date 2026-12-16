@@ -23,5 +23,5 @@ public class Expense {
 
     private LocalDate date;
 
-
+    private Long categoryId;
 }

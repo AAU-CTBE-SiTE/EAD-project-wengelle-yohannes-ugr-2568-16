@@ -38,18 +38,15 @@ public class CategoryController {
     }
 
     // Update category
+
     @PutMapping("/{id}")
     public ResponseEntity<Category> updateCategory(
             @PathVariable Long id,
             @RequestBody Category category) {
 
-        try {
-            return ResponseEntity.ok(
-                    categoryService.updateCategory(id, category)
-            );
-        } catch (RuntimeException e) {
-            return ResponseEntity.notFound().build();
-        }
+        return ResponseEntity.ok(
+                categoryService.updateCategory(id, category)
+        );
     }
 
     // Delete category

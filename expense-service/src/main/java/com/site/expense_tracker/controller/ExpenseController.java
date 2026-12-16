@@ -28,15 +28,26 @@ public class ExpenseController {
     }
 
     @GetMapping("/{id}")
-    public Expense getExpenseById(@PathVariable Long id) {
-        return expenseService.getExpenseById(id);
+    public ResponseEntity<Expense> getExpenseById(@PathVariable Long id) {
+        return expenseService.getExpenseById(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+    @GetMapping("/recent")
+    public List<Expense> getRecentExpenses() {
+        return expenseService.getRecentExpenses();
     }
 
+
+
     @PutMapping("/{id}")
-    public Expense updateExpense(
+    public ResponseEntity<Expense> updateExpense(
             @PathVariable Long id,
             @RequestBody Expense expense) {
-        return expenseService.updateExpense(id, expense);
+
+        return ResponseEntity.ok(
+                expenseService.updateExpense(id, expense)
+        );
     }
 
     @DeleteMapping("/{id}")

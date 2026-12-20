@@ -27,18 +27,24 @@ public class ExpenseController {
         return expenseService.getAllExpenses();
     }
 
+    // The 5 most recent expenses
+    @GetMapping("/recent")
+    public List<Expense> getRecentExpenses() {
+        return expenseService.getRecentExpenses();
+    }
+
+    // Used by Category Service before deleting a category
+    @GetMapping("/category/{categoryId}/in-use")
+    public boolean isCategoryUsed(@PathVariable Long categoryId) {
+        return expenseService.isCategoryUsed(categoryId);
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<Expense> getExpenseById(@PathVariable Long id) {
         return expenseService.getExpenseById(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
-    @GetMapping("/recent")
-    public List<Expense> getRecentExpenses() {
-        return expenseService.getRecentExpenses();
-    }
-
-
 
     @PutMapping("/{id}")
     public ResponseEntity<Expense> updateExpense(

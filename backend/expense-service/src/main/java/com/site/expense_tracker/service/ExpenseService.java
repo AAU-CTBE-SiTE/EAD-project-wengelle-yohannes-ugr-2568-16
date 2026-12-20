@@ -55,14 +55,18 @@ public class ExpenseService {
         return expenseRepository.findAll();
     }
 
+    // Read the 5 most recent
+    public List<Expense> getRecentExpenses() {
+        return expenseRepository.findTop5ByOrderByDateDescIdDesc();
+    }
+
+    public boolean isCategoryUsed(Long categoryId) {
+        return expenseRepository.existsByCategoryId(categoryId);
+    }
+
     // Read one
     public Optional<Expense> getExpenseById(Long id) {
         return expenseRepository.findById(id);
-    }
-
-
-    public List<Expense> getRecentExpenses() {
-        return expenseRepository.findTop5ByOrderByDateDescIdDesc();
     }
 
     // Update

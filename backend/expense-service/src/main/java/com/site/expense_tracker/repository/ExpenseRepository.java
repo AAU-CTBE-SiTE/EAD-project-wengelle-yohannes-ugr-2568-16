@@ -7,6 +7,7 @@ import java.util.List;
 
 public interface ExpenseRepository extends JpaRepository<Expense, Long> {
 
-    // Get the five newest expenses
     List<Expense> findTop5ByOrderByDateDescIdDesc();
+
+    boolean existsByCategoryId(Long categoryId);
 }

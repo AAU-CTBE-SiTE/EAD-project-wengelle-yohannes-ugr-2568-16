@@ -27,6 +27,12 @@ public class BudgetController {
         return budgetService.getAllBudgets();
     }
 
+    // Used by Category Service before deleting a category
+    @GetMapping("/category/{categoryId}/in-use")
+    public boolean isCategoryUsed(@PathVariable Long categoryId) {
+        return budgetService.isCategoryUsed(categoryId);
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<Budget> getBudgetById(@PathVariable String id) {
         return budgetService.getBudgetById(id)

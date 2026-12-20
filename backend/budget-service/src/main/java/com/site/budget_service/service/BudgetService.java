@@ -28,6 +28,10 @@ public class BudgetService {
         return budgetRepository.findById(id);
     }
 
+    public boolean isCategoryUsed(Long categoryId) {
+        return budgetRepository.existsByCategoryId(categoryId);
+    }
+
     public Budget updateBudget(String id, Budget updatedBudget) {
         Budget budget = budgetRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Budget not found"));

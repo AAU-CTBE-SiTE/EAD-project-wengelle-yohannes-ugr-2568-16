@@ -1,6 +1,6 @@
-
 package com.site.category_service.service;
 
+import com.site.category_service.client.CategoryUsageClient;
 import com.site.category_service.model.Category;
 import com.site.category_service.repository.CategoryRepository;
 import org.springframework.http.HttpStatus;
@@ -14,9 +14,12 @@ import java.util.Optional;
 public class CategoryService {
 
     private final CategoryRepository categoryRepository;
+    private final CategoryUsageClient categoryUsageClient;
 
-    public CategoryService(CategoryRepository categoryRepository) {
+    public CategoryService(CategoryRepository categoryRepository,
+                           CategoryUsageClient categoryUsageClient) {
         this.categoryRepository = categoryRepository;
+        this.categoryUsageClient = categoryUsageClient;
     }
 
     // Create
@@ -94,6 +97,14 @@ public class CategoryService {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Default categories cannot be deleted"
+            );
+        }
+
+        // Prevent deletion of categories still used by expenses or budgets
+        if (categoryUsageClient.isCategoryInUse(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Category is in use by expenses or budgets and cannot be deleted"
             );
         }
 

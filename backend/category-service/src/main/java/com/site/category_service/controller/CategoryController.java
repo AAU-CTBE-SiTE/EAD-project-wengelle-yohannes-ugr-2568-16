@@ -1,8 +1,12 @@
 package com.site.category_service.controller;
 
-import com.site.category_service.model.Category;
+import com.site.category_service.dto.CategoryRequest;
+import com.site.category_service.dto.CategoryResponse;
 import com.site.category_service.service.CategoryService;
-import org.springframework.http.ResponseEntity;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -17,42 +21,37 @@ public class CategoryController {
         this.categoryService = categoryService;
     }
 
-    // Create category
-    @PostMapping
-    public Category createCategory(@RequestBody Category category) {
-        return categoryService.createCategory(category);
-    }
-
-    // Get all categories
     @GetMapping
-    public List<Category> getAllCategories() {
-        return categoryService.getAllCategories();
+    public List<CategoryResponse> getCategories(@AuthenticationPrincipal Jwt jwt) {
+        return categoryService.getVisibleCategories(userId(jwt));
     }
 
-    // Get category by ID
     @GetMapping("/{id}")
-    public ResponseEntity<Category> getCategoryById(@PathVariable Long id) {
-        return categoryService.getCategoryById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    public CategoryResponse getCategoryById(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return categoryService.getCategoryById(id, userId(jwt));
     }
 
-    // Update category
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public CategoryResponse createCategory(@Valid @RequestBody CategoryRequest request,
+                                           @AuthenticationPrincipal Jwt jwt) {
+        return categoryService.createCustomCategory(request, userId(jwt));
+    }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Category> updateCategory(
-            @PathVariable Long id,
-            @RequestBody Category category) {
-
-        return ResponseEntity.ok(
-                categoryService.updateCategory(id, category)
-        );
+    public CategoryResponse updateCategory(@PathVariable Long id,
+                                           @Valid @RequestBody CategoryRequest request,
+                                           @AuthenticationPrincipal Jwt jwt) {
+        return categoryService.updateCustomCategory(id, request, userId(jwt));
     }
 
-    // Delete category
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteCategory(@PathVariable Long id) {
-        categoryService.deleteCategory(id);
-        return ResponseEntity.noContent().build();
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteCategory(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        categoryService.deleteCustomCategory(id, userId(jwt));
+    }
+
+    private Long userId(Jwt jwt) {
+        return Long.valueOf(jwt.getSubject());
     }
 }

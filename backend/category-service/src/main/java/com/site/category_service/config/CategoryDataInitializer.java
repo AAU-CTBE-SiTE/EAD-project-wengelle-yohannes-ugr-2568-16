@@ -1,4 +1,3 @@
-
 package com.site.category_service.config;
 
 import com.site.category_service.model.Category;
@@ -12,9 +11,7 @@ public class CategoryDataInitializer {
 
     @Bean
     CommandLineRunner initializeCategories(CategoryRepository categoryRepository) {
-
         return args -> {
-
             String[][] defaultCategories = {
                     {"Food", "Food and groceries"},
                     {"Transport", "Transportation expenses"},
@@ -29,13 +26,13 @@ public class CategoryDataInitializer {
             };
 
             for (String[] data : defaultCategories) {
-
-                Category category = categoryRepository.findByName(data[0])
+                Category category = categoryRepository.findByNameAndUserIdIsNull(data[0])
                         .orElseGet(Category::new);
 
                 category.setName(data[0]);
                 category.setDescription(data[1]);
                 category.setDefault(true);
+                category.setUserId(null);   // defaults are shared by everyone
 
                 categoryRepository.save(category);
             }

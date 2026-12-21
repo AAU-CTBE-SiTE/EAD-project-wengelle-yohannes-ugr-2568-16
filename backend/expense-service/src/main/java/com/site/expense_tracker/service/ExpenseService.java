@@ -1,14 +1,16 @@
 package com.site.expense_tracker.service;
 
 import com.site.expense_tracker.client.CategoryClient;
+import com.site.expense_tracker.dto.ExpenseRequest;
+import com.site.expense_tracker.dto.ExpenseResponse;
 import com.site.expense_tracker.model.Expense;
 import com.site.expense_tracker.repository.ExpenseRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
-import java.util.Optional;
 
 @Service
 public class ExpenseService {
@@ -16,80 +18,80 @@ public class ExpenseService {
     private final ExpenseRepository expenseRepository;
     private final CategoryClient categoryClient;
 
-    public ExpenseService(
-            ExpenseRepository expenseRepository,
-            CategoryClient categoryClient) {
-
+    public ExpenseService(ExpenseRepository expenseRepository, CategoryClient categoryClient) {
         this.expenseRepository = expenseRepository;
         this.categoryClient = categoryClient;
     }
 
-    // Validate category
-    private void validateCategory(Long categoryId) {
-
-        if (categoryId == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Category ID is required"
-            );
-        }
-
-        if (!categoryClient.categoryExists(categoryId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Invalid category ID"
-            );
-        }
+    @Transactional(readOnly = true)
+    public List<ExpenseResponse> getAllExpenses(Long userId) {
+        return expenseRepository.findByUserIdOrderByDateDescIdDesc(userId).stream()
+                .map(ExpenseResponse::from)
+                .toList();
     }
 
-    // Create
-    public Expense addExpense(Expense expense) {
-
-        validateCategory(expense.getCategoryId());
-
-        return expenseRepository.save(expense);
+    @Transactional(readOnly = true)
+    public List<ExpenseResponse> getRecentExpenses(Long userId) {
+        return expenseRepository.findTop5ByUserIdOrderByDateDescIdDesc(userId).stream()
+                .map(ExpenseResponse::from)
+                .toList();
     }
 
-    // Read all
-    public List<Expense> getAllExpenses() {
-        return expenseRepository.findAll();
+    @Transactional(readOnly = true)
+    public ExpenseResponse getExpenseById(Long id, Long userId) {
+        return ExpenseResponse.from(findOwnedExpense(id, userId));
     }
 
-    // Read the 5 most recent
-    public List<Expense> getRecentExpenses() {
-        return expenseRepository.findTop5ByOrderByDateDescIdDesc();
+    @Transactional
+    public ExpenseResponse addExpense(ExpenseRequest request, Long userId) {
+        validateCategory(request.categoryId());
+
+        Expense expense = new Expense();
+        expense.setUserId(userId);                 // owner comes from the token
+        applyRequest(expense, request);
+
+        return ExpenseResponse.from(expenseRepository.save(expense));
     }
 
+    @Transactional
+    public ExpenseResponse updateExpense(Long id, ExpenseRequest request, Long userId) {
+        Expense expense = findOwnedExpense(id, userId);
+        validateCategory(request.categoryId());
+
+        applyRequest(expense, request);            // userId is never changed
+
+        return ExpenseResponse.from(expenseRepository.save(expense));
+    }
+
+    @Transactional
+    public void deleteExpense(Long id, Long userId) {
+        expenseRepository.delete(findOwnedExpense(id, userId));
+    }
+
+    @Transactional(readOnly = true)
     public boolean isCategoryUsed(Long categoryId) {
         return expenseRepository.existsByCategoryId(categoryId);
     }
 
-    // Read one
-    public Optional<Expense> getExpenseById(Long id) {
-        return expenseRepository.findById(id);
-    }
+    // ----- helpers -----
 
-    // Update
-    public Expense updateExpense(Long id, Expense updatedExpense) {
-
-        Expense expense = expenseRepository.findById(id)
+    // Finds the expense only if this user owns it; otherwise 404
+    private Expense findOwnedExpense(Long id, Long userId) {
+        return expenseRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Expense not found"
-                ));
-
-        validateCategory(updatedExpense.getCategoryId());
-
-        expense.setDescription(updatedExpense.getDescription());
-        expense.setAmount(updatedExpense.getAmount());
-        expense.setDate(updatedExpense.getDate());
-        expense.setCategoryId(updatedExpense.getCategoryId());
-
-        return expenseRepository.save(expense);
+                        HttpStatus.NOT_FOUND, "Expense not found"));
     }
 
-    // Delete
-    public void deleteExpense(Long id) {
-        expenseRepository.deleteById(id);
+    private void applyRequest(Expense expense, ExpenseRequest request) {
+        expense.setDescription(request.description().trim());
+        expense.setAmount(request.amount());
+        expense.setDate(request.date());
+        expense.setCategoryId(request.categoryId());
+    }
+
+    private void validateCategory(Long categoryId) {
+        if (!categoryClient.categoryExists(categoryId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid category ID");
+        }
     }
 }

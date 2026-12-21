@@ -1,8 +1,12 @@
 package com.site.expense_tracker.controller;
 
-import com.site.expense_tracker.model.Expense;
+import com.site.expense_tracker.dto.ExpenseRequest;
+import com.site.expense_tracker.dto.ExpenseResponse;
 import com.site.expense_tracker.service.ExpenseService;
-import org.springframework.http.ResponseEntity;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -17,20 +21,39 @@ public class ExpenseController {
         this.expenseService = expenseService;
     }
 
-    @PostMapping
-    public Expense addExpense(@RequestBody Expense expense) {
-        return expenseService.addExpense(expense);
-    }
-
     @GetMapping
-    public List<Expense> getAllExpenses() {
-        return expenseService.getAllExpenses();
+    public List<ExpenseResponse> getAllExpenses(@AuthenticationPrincipal Jwt jwt) {
+        return expenseService.getAllExpenses(userId(jwt));
     }
 
-    // The 5 most recent expenses
     @GetMapping("/recent")
-    public List<Expense> getRecentExpenses() {
-        return expenseService.getRecentExpenses();
+    public List<ExpenseResponse> getRecentExpenses(@AuthenticationPrincipal Jwt jwt) {
+        return expenseService.getRecentExpenses(userId(jwt));
+    }
+
+    @GetMapping("/{id}")
+    public ExpenseResponse getExpenseById(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return expenseService.getExpenseById(id, userId(jwt));
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public ExpenseResponse addExpense(@Valid @RequestBody ExpenseRequest request,
+                                      @AuthenticationPrincipal Jwt jwt) {
+        return expenseService.addExpense(request, userId(jwt));
+    }
+
+    @PutMapping("/{id}")
+    public ExpenseResponse updateExpense(@PathVariable Long id,
+                                         @Valid @RequestBody ExpenseRequest request,
+                                         @AuthenticationPrincipal Jwt jwt) {
+        return expenseService.updateExpense(id, request, userId(jwt));
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteExpense(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        expenseService.deleteExpense(id, userId(jwt));
     }
 
     // Used by Category Service before deleting a category
@@ -39,26 +62,8 @@ public class ExpenseController {
         return expenseService.isCategoryUsed(categoryId);
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<Expense> getExpenseById(@PathVariable Long id) {
-        return expenseService.getExpenseById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
-    }
-
-    @PutMapping("/{id}")
-    public ResponseEntity<Expense> updateExpense(
-            @PathVariable Long id,
-            @RequestBody Expense expense) {
-
-        return ResponseEntity.ok(
-                expenseService.updateExpense(id, expense)
-        );
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteExpense(@PathVariable Long id) {
-        expenseService.deleteExpense(id);
-        return ResponseEntity.noContent().build();
+    // The logged-in user's ID is the token's "sub" claim
+    private Long userId(Jwt jwt) {
+        return Long.valueOf(jwt.getSubject());
     }
 }

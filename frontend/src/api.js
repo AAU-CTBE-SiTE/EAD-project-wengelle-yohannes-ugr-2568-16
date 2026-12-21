@@ -154,6 +154,13 @@ export const adminCategoryApi = {
   update: (id, c) => request(`/api/admin/categories/${id}`, { method: 'PUT', body: c }),
 }
 
+export const adminUserApi = {
+  getAll: () => request('/api/admin/users'),
+  setActive: (id, active) => request(`/api/admin/users/${id}/status`, { method: 'PUT', body: { active } }),
+  setRole: (id, role) => request(`/api/admin/users/${id}/role`, { method: 'PUT', body: { role } }),
+}
+
+
 export const budgetApi = {
   getAll: () => request('/api/budgets'),
   create: (b) => request('/api/budgets', { method: 'POST', body: b }),

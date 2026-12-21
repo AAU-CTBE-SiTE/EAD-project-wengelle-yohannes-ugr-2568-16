@@ -54,6 +54,12 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
         }
 
+        if (!user.isActive()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Your account has been disabled. Contact an administrator.");
+        }
+
+
         return toResponse(user);
     }
 

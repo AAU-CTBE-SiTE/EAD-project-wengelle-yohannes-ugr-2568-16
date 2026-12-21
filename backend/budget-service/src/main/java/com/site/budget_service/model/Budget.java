@@ -1,17 +1,22 @@
 package com.site.budget_service.model;
 
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.math.BigDecimal;
 
-@Data
 @Document(collection = "budgets")
+@Getter
+@Setter
 public class Budget {
 
     @Id
     private String id;
+
+    // Who owns this budget (the "sub" claim of their JWT)
+    private Long userId;
 
     private Long categoryId;
 

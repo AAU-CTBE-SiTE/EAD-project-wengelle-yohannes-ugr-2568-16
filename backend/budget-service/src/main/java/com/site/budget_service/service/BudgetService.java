@@ -1,11 +1,14 @@
 package com.site.budget_service.service;
 
+import com.site.budget_service.dto.BudgetRequest;
+import com.site.budget_service.dto.BudgetResponse;
 import com.site.budget_service.model.Budget;
-import com.site.budget_service.repository.BudgetRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+import com.site.budget_service.repository.BudgetRepository;
 
 import java.util.List;
-import java.util.Optional;
 
 @Service
 public class BudgetService {
@@ -16,35 +19,67 @@ public class BudgetService {
         this.budgetRepository = budgetRepository;
     }
 
-    public Budget createBudget(Budget budget) {
-        return budgetRepository.save(budget);
+    public List<BudgetResponse> getAllBudgets(Long userId) {
+        return budgetRepository.findByUserIdOrderByYearDescMonthDesc(userId).stream()
+                .map(BudgetResponse::from)
+                .toList();
     }
 
-    public List<Budget> getAllBudgets() {
-        return budgetRepository.findAll();
+    public BudgetResponse getBudgetById(String id, Long userId) {
+        return BudgetResponse.from(findOwnedBudget(id, userId));
     }
 
-    public Optional<Budget> getBudgetById(String id) {
-        return budgetRepository.findById(id);
+    public BudgetResponse createBudget(BudgetRequest request, Long userId) {
+        if (budgetRepository.existsByUserIdAndCategoryIdAndMonthAndYear(
+                userId, request.categoryId(), request.month(), request.year())) {
+            throw duplicate();
+        }
+
+        Budget budget = new Budget();
+        budget.setUserId(userId);              // owner comes from the token
+        applyRequest(budget, request);
+
+        return BudgetResponse.from(budgetRepository.save(budget));
+    }
+
+    public BudgetResponse updateBudget(String id, BudgetRequest request, Long userId) {
+        Budget budget = findOwnedBudget(id, userId);
+
+        if (budgetRepository.existsByUserIdAndCategoryIdAndMonthAndYearAndIdNot(
+                userId, request.categoryId(), request.month(), request.year(), id)) {
+            throw duplicate();
+        }
+
+        applyRequest(budget, request);         // userId is never changed
+
+        return BudgetResponse.from(budgetRepository.save(budget));
+    }
+
+    public void deleteBudget(String id, Long userId) {
+        budgetRepository.delete(findOwnedBudget(id, userId));
     }
 
     public boolean isCategoryUsed(Long categoryId) {
         return budgetRepository.existsByCategoryId(categoryId);
     }
 
-    public Budget updateBudget(String id, Budget updatedBudget) {
-        Budget budget = budgetRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Budget not found"));
+    // ----- helpers -----
 
-        budget.setCategoryId(updatedBudget.getCategoryId());
-        budget.setAmount(updatedBudget.getAmount());
-        budget.setMonth(updatedBudget.getMonth());
-        budget.setYear(updatedBudget.getYear());
-
-        return budgetRepository.save(budget);
+    private Budget findOwnedBudget(String id, Long userId) {
+        return budgetRepository.findByIdAndUserId(id, userId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Budget not found"));
     }
 
-    public void deleteBudget(String id) {
-        budgetRepository.deleteById(id);
+    private void applyRequest(Budget budget, BudgetRequest request) {
+        budget.setCategoryId(request.categoryId());
+        budget.setAmount(request.amount());
+        budget.setMonth(request.month());
+        budget.setYear(request.year());
+    }
+
+    private ResponseStatusException duplicate() {
+        return new ResponseStatusException(HttpStatus.CONFLICT,
+                "You already have a budget for this category and month");
     }
 }

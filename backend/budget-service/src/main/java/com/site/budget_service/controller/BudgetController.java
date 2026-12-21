@@ -1,8 +1,12 @@
 package com.site.budget_service.controller;
 
-import com.site.budget_service.model.Budget;
+import com.site.budget_service.dto.BudgetRequest;
+import com.site.budget_service.dto.BudgetResponse;
 import com.site.budget_service.service.BudgetService;
-import org.springframework.http.ResponseEntity;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -17,14 +21,34 @@ public class BudgetController {
         this.budgetService = budgetService;
     }
 
-    @PostMapping
-    public Budget createBudget(@RequestBody Budget budget) {
-        return budgetService.createBudget(budget);
+    @GetMapping
+    public List<BudgetResponse> getAllBudgets(@AuthenticationPrincipal Jwt jwt) {
+        return budgetService.getAllBudgets(userId(jwt));
     }
 
-    @GetMapping
-    public List<Budget> getAllBudgets() {
-        return budgetService.getAllBudgets();
+    @GetMapping("/{id}")
+    public BudgetResponse getBudgetById(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
+        return budgetService.getBudgetById(id, userId(jwt));
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public BudgetResponse createBudget(@Valid @RequestBody BudgetRequest request,
+                                       @AuthenticationPrincipal Jwt jwt) {
+        return budgetService.createBudget(request, userId(jwt));
+    }
+
+    @PutMapping("/{id}")
+    public BudgetResponse updateBudget(@PathVariable String id,
+                                       @Valid @RequestBody BudgetRequest request,
+                                       @AuthenticationPrincipal Jwt jwt) {
+        return budgetService.updateBudget(id, request, userId(jwt));
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteBudget(@PathVariable String id, @AuthenticationPrincipal Jwt jwt) {
+        budgetService.deleteBudget(id, userId(jwt));
     }
 
     // Used by Category Service before deleting a category
@@ -33,29 +57,7 @@ public class BudgetController {
         return budgetService.isCategoryUsed(categoryId);
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<Budget> getBudgetById(@PathVariable String id) {
-        return budgetService.getBudgetById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
-    }
-
-    @PutMapping("/{id}")
-    public ResponseEntity<Budget> updateBudget(
-            @PathVariable String id,
-            @RequestBody Budget budget) {
-        try {
-            return ResponseEntity.ok(
-                    budgetService.updateBudget(id, budget)
-            );
-        } catch (RuntimeException e) {
-            return ResponseEntity.notFound().build();
-        }
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteBudget(@PathVariable String id) {
-        budgetService.deleteBudget(id);
-        return ResponseEntity.noContent().build();
+    private Long userId(Jwt jwt) {
+        return Long.valueOf(jwt.getSubject());
     }
 }

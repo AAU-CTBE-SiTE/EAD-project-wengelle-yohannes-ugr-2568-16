@@ -1,11 +1,11 @@
 package com.site.summary_service.exception;
 
-
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.LinkedHashMap;
@@ -28,11 +28,22 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
-    // Our own errors (404 expense not found, 400 invalid category, 503 ...)
+    // Our own errors (404, 400, 503 ...)
     @ExceptionHandler(ResponseStatusException.class)
     public ProblemDetail handleStatus(ResponseStatusException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(ex.getStatusCode(), ex.getReason());
         problem.setTitle(HttpStatus.valueOf(ex.getStatusCode().value()).getReasonPhrase());
+        return problem;
+    }
+
+    // Another service (Expense, Budget, Category) timed out, is down,
+    // or returned an error: answer 503 instead of a 500 crash
+    @ExceptionHandler(RestClientException.class)
+    public ProblemDetail handleDownstreamFailure(RestClientException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "A required service is not responding. Please try again later.");
+        problem.setTitle("Service Unavailable");
         return problem;
     }
 }

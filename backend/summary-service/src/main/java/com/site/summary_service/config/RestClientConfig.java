@@ -26,7 +26,7 @@ public class RestClientConfig {
     private SimpleClientHttpRequestFactory timeouts() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(2));
-        factory.setReadTimeout(Duration.ofSeconds(100));
+        factory.setReadTimeout(Duration.ofSeconds(10));
         return factory;
     }
 

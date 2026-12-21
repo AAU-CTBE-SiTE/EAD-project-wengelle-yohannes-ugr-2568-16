@@ -31,7 +31,20 @@ button {
   cursor: pointer;
 }
 button:hover { background: #eef0f3; }
+button:disabled { opacity: 0.6; cursor: default; }
+
+.tab {
+  text-decoration: none;
+  color: inherit;
+  display: inline-block;
+  padding: 7px 14px;
+  border: 1px solid #cfd4da;
+  border-radius: 6px;
+  background: #fff;
+}
+.tab:hover { background: #eef0f3; }
 .tab.active { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+
 .primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
 .primary:hover { background: #1a5fd0; }
 .danger { color: #c62828; }
@@ -100,6 +113,12 @@ tr:last-child td { border-bottom: none; }
   padding: 10px 12px;
   border-radius: 6px;
 }
+.info {
+  background: #e7f0fe;
+  color: #1f4fa3;
+  padding: 10px 12px;
+  border-radius: 6px;
+}
 .muted { color: #6e7781; }
 
 .badge {
@@ -111,3 +130,35 @@ tr:last-child td { border-bottom: none; }
   background: #e7f0fe;
   color: #1f6feb;
 }
+.badge.admin { background: #fdecea; color: #c62828; }
+
+/* ----- Top bar user box ----- */
+.user-box { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.user-box .badge { margin-left: 0; }
+
+/* ----- Login / Register ----- */
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.auth-card {
+  width: 100%;
+  max-width: 380px;
+  background: #fff;
+  border: 1px solid #dde1e6;
+  border-radius: 10px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.auth-card h1 { margin: 0; font-size: 22px; }
+.auth-card h2 { margin: 0 0 4px; font-size: 17px; color: #57606a; font-weight: 500; }
+.auth-card label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.auth-card input { width: 100%; }
+.auth-card button { padding: 10px; }
+.field-error { color: #c62828; font-size: 13px; }
+.error-list { margin: 6px 0 0; padding-left: 18px; }

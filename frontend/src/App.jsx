@@ -1,40 +1,45 @@
-import { useState } from 'react'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import ProtectedRoute from './auth/ProtectedRoute.jsx'
+import Layout from './components/Layout.jsx'
+import Login from './pages/Login.jsx'
+import Register from './pages/Register.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Expenses from './pages/Expenses.jsx'
 import Categories from './pages/Categories.jsx'
 import Budgets from './pages/Budgets.jsx'
-
-const TABS = {
-  Dashboard: Dashboard,
-  Expenses: Expenses,
-  Categories: Categories,
-  Budgets: Budgets,
-}
+import Admin from './pages/Admin.jsx'
 
 export default function App() {
-  const [tab, setTab] = useState('Dashboard')
-  const Page = TABS[tab]
+    return (
+        <Routes>
+            {/* Public pages */}
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
 
-  return (
-    <div className="app">
-      <header className="topbar">
-        <h1>Expense Tracker</h1>
-        <nav>
-          {Object.keys(TABS).map((name) => (
-            <button
-              key={name}
-              className={name === tab ? 'tab active' : 'tab'}
-              onClick={() => setTab(name)}
+            {/* Everything inside needs a login and shows the top bar */}
+            <Route
+                element={
+                    <ProtectedRoute>
+                        <Layout />
+                    </ProtectedRoute>
+                }
             >
-              {name}
-            </button>
-          ))}
-        </nav>
-      </header>
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/expenses" element={<Expenses />} />
+                <Route path="/categories" element={<Categories />} />
+                <Route path="/budgets" element={<Budgets />} />
+                <Route
+                    path="/admin"
+                    element={
+                        <ProtectedRoute adminOnly>
+                            <Admin />
+                        </ProtectedRoute>
+                    }
+                />
+            </Route>
 
-      <main>
-        <Page />
-      </main>
-    </div>
-  )
+            {/* Any unknown address: go to the dashboard */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+    )
 }

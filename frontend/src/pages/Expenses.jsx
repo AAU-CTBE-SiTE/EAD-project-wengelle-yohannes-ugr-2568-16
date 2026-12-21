@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { expenseApi, categoryApi, money } from '../api.js'
+import { categoryApi, expenseApi, money } from '../api.js'
+import ErrorMessage from '../components/ErrorMessage.jsx'
 
 const today = () => new Date().toISOString().slice(0, 10)
 const empty = () => ({ description: '', amount: '', date: today(), categoryId: '' })
@@ -9,27 +10,29 @@ export default function Expenses() {
   const [categories, setCategories] = useState([])
   const [form, setForm] = useState(empty())
   const [editingId, setEditingId] = useState(null)
-  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
 
   const load = () =>
-    expenseApi.getAll().then(setExpenses).catch((e) => setError(e.message))
+      expenseApi
+          .getAll()
+          .then(setExpenses)
+          .catch(setError)
+          .finally(() => setLoading(false))
 
   useEffect(() => {
     load()
-    // Expenses store only a categoryId, so we fetch categories for names + dropdown
-    categoryApi.getAll().then(setCategories).catch((e) => setError(e.message))
+    categoryApi.getAll().then(setCategories).catch(setError)
   }, [])
 
-  const categoryName = (id) => {
-    if (id == null) return '—'
-    return categories.find((c) => c.id === id)?.name ?? `#${id} (deleted)`
-  }
+  const categoryName = (id) =>
+      categories.find((c) => c.id === id)?.name ?? `#${id}`
 
   const change = (e) => setForm({ ...form, [e.target.name]: e.target.value })
 
   const submit = async (e) => {
     e.preventDefault()
-    setError('')
+    setError(null)
     const body = {
       description: form.description,
       amount: Number(form.amount),
@@ -43,19 +46,13 @@ export default function Expenses() {
       setEditingId(null)
       load()
     } catch (err) {
-      setError(err.message)
+      setError(err)
     }
   }
 
   const edit = (x) => {
     setEditingId(x.id)
-    setForm({
-      description: x.description || '',
-      amount: x.amount,
-      date: x.date || today(),
-      // older expenses may have no category; the user must pick one to save
-      categoryId: x.categoryId ?? '',
-    })
+    setForm({ description: x.description, amount: x.amount, date: x.date, categoryId: x.categoryId })
   }
 
   const cancel = () => {
@@ -63,91 +60,69 @@ export default function Expenses() {
     setForm(empty())
   }
 
-  const remove = async (id) => {
-    if (!confirm('Delete this expense?')) return
+  const remove = async (x) => {
+    if (!confirm(`Delete "${x.description}"?`)) return
+    setError(null)
     try {
-      await expenseApi.remove(id)
+      await expenseApi.remove(x.id)
       load()
     } catch (err) {
-      setError(err.message)
+      setError(err)
     }
   }
 
   return (
-    <section>
-      <h2>Expenses</h2>
-      {error && <p className="error">{error}</p>}
+      <section>
+        <h2>Expenses</h2>
+        <ErrorMessage error={error} />
 
-      <form className="form" onSubmit={submit}>
-        <input
-          name="description"
-          placeholder="Description"
-          value={form.description}
-          onChange={change}
-          required
-        />
-        <input
-          name="amount"
-          type="number"
-          step="0.01"
-          min="0"
-          placeholder="Amount"
-          value={form.amount}
-          onChange={change}
-          required
-        />
-        <select name="categoryId" value={form.categoryId} onChange={change} required>
-          <option value="">Category…</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <input name="date" type="date" value={form.date} onChange={change} required />
-        <button type="submit" className="primary">
-          {editingId ? 'Update' : 'Add'}
-        </button>
-        {editingId && (
-          <button type="button" onClick={cancel}>
-            Cancel
-          </button>
-        )}
-      </form>
-
-      {expenses.length === 0 ? (
-        <p className="muted">No expenses yet.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Date</th>
-              <th>Description</th>
-              <th>Category</th>
-              <th className="num">Amount</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {expenses.map((x) => (
-              <tr key={x.id}>
-                <td>{x.id}</td>
-                <td>{x.date}</td>
-                <td>{x.description}</td>
-                <td>{categoryName(x.categoryId)}</td>
-                <td className="num">{money(x.amount)}</td>
-                <td className="actions">
-                  <button onClick={() => edit(x)}>Edit</button>
-                  <button className="danger" onClick={() => remove(x.id)}>
-                    Delete
-                  </button>
-                </td>
-              </tr>
+        <form className="form" onSubmit={submit}>
+          <input name="description" placeholder="Description" value={form.description}
+                 onChange={change} required />
+          <input name="amount" type="number" step="0.01" min="0.01" placeholder="Amount"
+                 value={form.amount} onChange={change} required />
+          <select name="categoryId" value={form.categoryId} onChange={change} required>
+            <option value="">Category…</option>
+            {categories.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
             ))}
-          </tbody>
-        </table>
-      )}
-    </section>
+          </select>
+          <input name="date" type="date" value={form.date} onChange={change} required />
+          <button type="submit" className="primary">{editingId ? 'Save' : 'Add'}</button>
+          {editingId && <button type="button" onClick={cancel}>Cancel</button>}
+        </form>
+
+        {loading ? (
+            <p className="muted">Loading…</p>
+        ) : expenses.length === 0 ? (
+            <p className="muted">No expenses yet. Add your first one above.</p>
+        ) : (
+            <table>
+              <thead>
+              <tr>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Category</th>
+                <th className="num">Amount</th>
+                <th></th>
+              </tr>
+              </thead>
+              <tbody>
+              {expenses.map((x) => (
+                  <tr key={x.id}>
+                    <td>{x.date}</td>
+                    <td>{x.description}</td>
+                    <td>{categoryName(x.categoryId)}</td>
+                    <td className="num">{money(x.amount)}</td>
+                    <td className="actions">
+                      <button onClick={() => edit(x)}>Edit</button>
+                      <button className="danger" onClick={() => remove(x)}>Delete</button>
+                    </td>
+                  </tr>
+              ))}
+              </tbody>
+            </table>
+        )}
+      </section>
   )
 }

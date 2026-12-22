@@ -11,35 +11,31 @@ public class CategoryUsageClient {
 
     private final RestClient expenseClient;
     private final RestClient budgetClient;
+    private final RestClient billClient;
 
-    // clone() gives each client its own copy of the shared builder
     public CategoryUsageClient(RestClient.Builder builder) {
         this.expenseClient = builder.clone().baseUrl("http://EXPENSE-SERVICE").build();
         this.budgetClient = builder.clone().baseUrl("http://BUDGET-SERVICE").build();
+        this.billClient = builder.clone().baseUrl("http://BILL-SERVICE").build();
     }
 
-    // Asks Expense Service and Budget Service whether this category is used
+    // Asks every service that uses categories whether this one is in use
     public boolean isCategoryInUse(Long categoryId) {
         try {
-            Boolean usedByExpenses = expenseClient.get()
-                    .uri("/expenses/category/{id}/in-use", categoryId)
-                    .retrieve()
-                    .body(Boolean.class);
-
-            Boolean usedByBudgets = budgetClient.get()
-                    .uri("/api/budgets/category/{id}/in-use", categoryId)
-                    .retrieve()
-                    .body(Boolean.class);
-
-            return Boolean.TRUE.equals(usedByExpenses) || Boolean.TRUE.equals(usedByBudgets);
+            return isUsed(expenseClient, "/expenses/category/{id}/in-use", categoryId)
+                    || isUsed(budgetClient, "/api/budgets/category/{id}/in-use", categoryId)
+                    || isUsed(billClient, "/api/bills/category/{id}/in-use", categoryId);
 
         } catch (RestClientException | IllegalStateException e) {
-
             // If we can't check, refuse to delete rather than risk leaving broken data
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
-                    "Cannot check whether the category is in use. Please try again later."
-            );
+                    "Cannot check whether the category is in use. Please try again later.");
         }
+    }
+
+    private boolean isUsed(RestClient client, String path, Long categoryId) {
+        Boolean used = client.get().uri(path, categoryId).retrieve().body(Boolean.class);
+        return Boolean.TRUE.equals(used);
     }
 }

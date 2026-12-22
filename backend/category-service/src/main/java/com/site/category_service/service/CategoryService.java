@@ -85,7 +85,7 @@ public class CategoryService {
 
         if (categoryUsageClient.isCategoryInUse(id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Category is in use by expenses or budgets and cannot be deleted");
+                    "Category is in use by expenses, budgets or bills and cannot be deleted");
         }
 
         categoryRepository.delete(category);

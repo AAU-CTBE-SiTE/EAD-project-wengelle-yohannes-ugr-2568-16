@@ -46,4 +46,21 @@ public class GlobalExceptionHandler {
         problem.setTitle("Service Unavailable");
         return problem;
     }
+    // The load balancer found no running instance of a service (it's stopped or
+    // not registered in Eureka yet): also a "service unavailable" situation
+    @ExceptionHandler(IllegalStateException.class)
+    public ProblemDetail handleNoInstances(IllegalStateException ex) {
+        if (ex.getMessage() != null && ex.getMessage().startsWith("No instances available")) {
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "A required service is not running. Please try again later.");
+            problem.setTitle("Service Unavailable");
+            return problem;
+        }
+        // Any other IllegalStateException is a real bug: generic 500, no internal details
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong.");
+        problem.setTitle("Internal Server Error");
+        return problem;
+    }
 }

@@ -16,6 +16,7 @@ export default function Layout() {
           <NavLink to="/expenses" className={linkClass}>Expenses</NavLink>
           <NavLink to="/categories" className={linkClass}>Categories</NavLink>
           <NavLink to="/budgets" className={linkClass}>Budgets</NavLink>
+          <NavLink to="/bills" className={linkClass}>Bills</NavLink>
           {/* Only admins see this link */}
           {isAdmin && <NavLink to="/admin" className={linkClass}>Admin</NavLink>}
         </nav>

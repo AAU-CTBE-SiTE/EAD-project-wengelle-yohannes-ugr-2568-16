@@ -167,6 +167,22 @@ export const budgetApi = {
   update: (id, b) => request(`/api/budgets/${id}`, { method: 'PUT', body: b }),
   remove: (id) => request(`/api/budgets/${id}`, { method: 'DELETE' }),
 }
+export const billApi = {
+  // e.g. list({ status: 'DUE', page: 0, size: 10 })
+  list: ({ status, page = 0, size = 10 } = {}) => {
+    const params = new URLSearchParams({ page, size })
+    if (status) params.set('status', status)
+    return request(`/api/bills?${params}`)
+  },
+  get: (id) => request(`/api/bills/${id}`),
+  create: (b) => request('/api/bills', { method: 'POST', body: b }),
+  update: (id, b) => request(`/api/bills/${id}`, { method: 'PUT', body: b }),
+  pay: (id) => request(`/api/bills/${id}/pay`, { method: 'POST' }),
+  cancel: (id) => request(`/api/bills/${id}/cancel`, { method: 'POST' }),
+}
+
+export const BILL_STATUSES = ['UPCOMING', 'DUE', 'OVERDUE', 'PAID', 'CANCELLED']
+export const RECURRENCES = ['NONE', 'WEEKLY', 'MONTHLY', 'YEARLY']
 
 export const summaryApi = {
   total: () => request('/api/summaries/total'),

@@ -162,3 +162,32 @@ tr:last-child td { border-bottom: none; }
 .auth-card button { padding: 10px; }
 .field-error { color: #c62828; font-size: 13px; }
 .error-list { margin: 6px 0 0; padding-left: 18px; }
+
+
+
+/* ----- Bills ----- */
+.filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.filters .tab { cursor: pointer; }
+
+.pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+  font-size: 14px;
+  color: #57606a;
+}
+
+.status {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.status-UPCOMING  { background: #e7f0fe; color: #1f4fa3; }
+.status-DUE       { background: #fff4d6; color: #8a5a00; }
+.status-OVERDUE   { background: #fdecea; color: #c62828; }
+.status-PAID      { background: #e6f4ea; color: #1e7b34; }
+.status-CANCELLED { background: #eef0f3; color: #57606a; }

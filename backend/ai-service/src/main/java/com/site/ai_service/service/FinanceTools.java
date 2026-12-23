@@ -40,6 +40,11 @@ public class FinanceTools {
 
     public record ExpenseInfo(String description, BigDecimal amount, LocalDate date, String category) {}
 
+    public record CategoryLine(String category, String spent, String budget, String status) {}
+
+    public record BudgetReport(int month, int year, String totalSpent, String totalBudget,
+                               String overall, String spentWithoutBudget,
+                               List<CategoryLine> categories) {}
     // ----- The tools -----
 
     @Tool(description = """
@@ -74,15 +79,31 @@ public class FinanceTools {
     @Tool(description = """
             Get spending compared with the budget, per category, for one month of
             the current year. Use this for questions about budgets, overspending,
-            or how much is left to spend.
+            or how much is left to spend. Each category already has a status:
+            repeat it exactly and do not work it out yourself. NO BUDGET SET does
+            not mean over budget.
             """)
-    public FinanceData.BudgetStatus getBudgetStatus(
+    public BudgetReport getBudgetStatus(
             @ToolParam(description = "Month number from 1 to 12. Use the current month for 'this month'.")
             Integer month) {
 
         int m = (month == null || month < 1 || month > 12) ? LocalDate.now().getMonthValue() : month;
         record("getBudgetStatus(" + m + ")");
-        return client.getBudgetStatus(m);
+        FinanceData.BudgetStatus data = client.getBudgetStatus(m);
+
+        List<CategoryLine> lines = data.categories().stream()
+                .map(this::toLine)
+                .toList();
+
+        BigDecimal unbudgeted = data.categories().stream()
+                .filter(c -> !hasBudget(c))
+                .map(c -> c.spent() == null ? BigDecimal.ZERO : c.spent())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        return new BudgetReport(data.month(), data.year(),
+                money(data.totalSpent()), money(data.totalBudget()),
+                difference(data.totalBudget(), data.totalSpent()),
+                money(unbudgeted), lines);
     }
 
     @Tool(description = "Get the user's 5 most recent expenses, newest first.")
@@ -122,5 +143,30 @@ public class FinanceTools {
         // "upcoming" in everyday speech includes DUE bills: return all unpaid ones
         if (s.equals("UPCOMING")) return null;
         return STATUSES.contains(s) ? s : null;
+    }
+
+
+    private CategoryLine toLine(FinanceData.CategoryStatus c) {
+        if (!hasBudget(c)) {
+            return new CategoryLine(c.categoryName(), money(c.spent()), "none", "NO BUDGET SET");
+        }
+        return new CategoryLine(c.categoryName(), money(c.spent()), money(c.budget()),
+                difference(c.budget(), c.spent()));
+    }
+
+    private boolean hasBudget(FinanceData.CategoryStatus c) {
+        return c.budget() != null && c.budget().signum() > 0;
+    }
+
+    private String difference(BigDecimal budget, BigDecimal spent) {
+        BigDecimal left = (budget == null ? BigDecimal.ZERO : budget)
+                .subtract(spent == null ? BigDecimal.ZERO : spent);
+        return left.signum() < 0
+                ? "OVER BUDGET by " + money(left.negate())
+                : "WITHIN BUDGET, " + money(left) + " left";
+    }
+
+    private String money(BigDecimal amount) {
+        return String.format(Locale.US, "%,.2f ETB", amount == null ? BigDecimal.ZERO : amount);
     }
 }

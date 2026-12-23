@@ -7,6 +7,18 @@ const EXAMPLES = [
     'What are my recent expenses?',
 ]
 
+const SOURCES = {
+    getBills: 'Bills',
+    getBudgetStatus: 'Budget',
+    getRecentExpenses: 'Recent expenses',
+    getTotalSpent: 'Total spending',
+}
+const sourceName = (call) => SOURCES[call.split('(')[0]] ?? call
+
+
+
+
+
 export default function Assistant() {
     const [messages, setMessages] = useState([])
     const [input, setInput] = useState('')
@@ -51,7 +63,10 @@ export default function Assistant() {
                 <div key={i}>
                     <strong>{m.role}:</strong>
                     <p style={{ whiteSpace: 'pre-wrap' }}>{m.text}</p>
-                    {m.tools?.length > 0 && <small>Data used: {m.tools.join(', ')}</small>}
+                    {m.tools?.length > 0 && <small>Based on: {m.tools.map(sourceName).join(', ')}</small>}
+
+
+
                 </div>
             ))}
 

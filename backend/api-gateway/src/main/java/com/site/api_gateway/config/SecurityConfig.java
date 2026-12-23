@@ -59,6 +59,7 @@ public class SecurityConfig {
                         // admin-only area
                         .pathMatchers("/api/admin/**").hasRole("ADMIN")
                         // everything else needs a valid token
+                        .pathMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/webjars/**").permitAll()
                         .anyExchange().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2

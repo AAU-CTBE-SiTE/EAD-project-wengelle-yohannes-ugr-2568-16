@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.Comparator;
 
 @Component
 public class FinanceTools {
@@ -67,9 +68,15 @@ public class FinanceTools {
         Map<Long, String> names = categoryNames();
         LocalDate today = LocalDate.now();
 
-        List<BillInfo> bills = client.getBills(filter).content().stream()
-                // no filter = only bills that still need paying
-                .filter(b -> filter != null || OPEN_STATUSES.contains(b.status()))
+        // Ask for each open status separately, so paid bills can't crowd them out
+        List<FinanceData.Bill> found = filter != null
+                ? client.getBills(filter).content()
+                : OPEN_STATUSES.stream()
+                .flatMap(s -> client.getBills(s).content().stream())
+                .sorted(Comparator.comparing(FinanceData.Bill::dueDate))
+                .toList();
+
+        List<BillInfo> bills = found.stream()
                 .map(b -> new BillInfo(
                         b.id(), b.name(), b.amount(), b.dueDate(),
                         ChronoUnit.DAYS.between(today, b.dueDate()),
@@ -77,7 +84,6 @@ public class FinanceTools {
                         names.getOrDefault(b.categoryId(), "Unknown"),
                         "NONE".equals(b.recurrence()) ? "one-time" : b.recurrence().toLowerCase()))
                 .toList();
-
         recorder.addTable(new ResultTable("Bills",
                 List.of("Bill", "Amount", "Due date", "Status"),
                 bills.stream().map(b -> new ResultTable.Row(

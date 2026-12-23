@@ -10,6 +10,8 @@ import Budgets from './pages/Budgets.jsx'
 import Admin from './pages/Admin.jsx'
 import Bills from './pages/Bills.jsx'
 import BillDetail from './pages/BillDetail.jsx'
+import Assistant from './pages/Assistant.jsx'
+
 export default function App() {
     return (
         <Routes>
@@ -31,7 +33,7 @@ export default function App() {
                 <Route path="/budgets" element={<Budgets />} />
                 <Route path="/bills" element={<Bills />} />
                 <Route path="/bills/:id" element={<BillDetail />} />
-
+                <Route path="/assistant" element={<Assistant />} />
 
                 <Route
                     path="/admin"

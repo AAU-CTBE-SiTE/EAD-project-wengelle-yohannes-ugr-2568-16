@@ -189,6 +189,10 @@ export const summaryApi = {
   budgetStatus: (month) => request(`/api/summaries/budget-status/${month}`),
 }
 
+export const assistantApi = {
+    ask: (question) => request('/api/ai/chat', { method: 'POST', body: { question } }),
+}
+
 // ---------------------------------------------------------------------------
 // Small helpers used by the pages
 // ---------------------------------------------------------------------------
@@ -203,4 +207,8 @@ export const money = (n) =>
     Number(n || 0).toLocaleString(undefined, {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
-    })
+    }
+
+
+
+    )

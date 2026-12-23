@@ -54,6 +54,8 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         // login and register are open
                         .pathMatchers("/auth/**").permitAll()
+                        // health check is open so Docker can see the service is alive
+                        .pathMatchers("/actuator/health").permitAll()
                         // admin-only area
                         .pathMatchers("/api/admin/**").hasRole("ADMIN")
                         // everything else needs a valid token

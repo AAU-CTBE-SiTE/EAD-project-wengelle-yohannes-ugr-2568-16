@@ -50,7 +50,8 @@ public class AssistantService {
                     .call()
                     .content();
 
-            return new ChatResponse(clean(answer), recorder.getCalls());
+            return new ChatResponse(clean(answer), recorder.getCalls(), recorder.getTables());
+
         } finally {
             recorder.clear();                   // never leak calls into the next request
         }

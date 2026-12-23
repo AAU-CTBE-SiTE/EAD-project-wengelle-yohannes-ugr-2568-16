@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { assistantApi } from '../api'
 
 const EXAMPLES = [
@@ -7,6 +8,7 @@ const EXAMPLES = [
     'What are my recent expenses?',
 ]
 
+// Readable names for the tools the assistant used
 const SOURCES = {
     getBills: 'Bills',
     getBudgetStatus: 'Budget',
@@ -14,10 +16,6 @@ const SOURCES = {
     getTotalSpent: 'Total spending',
 }
 const sourceName = (call) => SOURCES[call.split('(')[0]] ?? call
-
-
-
-
 
 export default function Assistant() {
     const [messages, setMessages] = useState([])
@@ -34,7 +32,12 @@ export default function Assistant() {
 
         try {
             const data = await assistantApi.ask(text)
-            setMessages((m) => [...m, { role: 'Assistant', text: data.answer, tools: data.toolsUsed }])
+            setMessages((m) => [...m, {
+                role: 'Assistant',
+                text: data.answer,
+                tools: data.toolsUsed,
+                tables: data.tables,
+            }])
         } catch (err) {
             setMessages((m) => [...m, { role: 'Assistant', text: err.message }])
         } finally {
@@ -59,14 +62,32 @@ export default function Assistant() {
                 ))}
             </div>
 
+            {messages.length === 0 && <p>Ask a question or pick one above.</p>}
+
             {messages.map((m, i) => (
                 <div key={i}>
                     <strong>{m.role}:</strong>
                     <p style={{ whiteSpace: 'pre-wrap' }}>{m.text}</p>
+
+                    {m.tables?.map((t) => (
+                        <table key={t.title}>
+                            <caption>{t.title}</caption>
+                            <thead>
+                            <tr>{t.columns.map((c) => <th key={c}>{c}</th>)}</tr>
+                            </thead>
+                            <tbody>
+                            {t.rows.map((row, r) => (
+                                <tr key={r}>
+                                    {row.cells.map((cell, c) => (
+                                        <td key={c}>{c === 0 ? <Link to={row.link}>{cell}</Link> : cell}</td>
+                                    ))}
+                                </tr>
+                            ))}
+                            </tbody>
+                        </table>
+                    ))}
+
                     {m.tools?.length > 0 && <small>Based on: {m.tools.map(sourceName).join(', ')}</small>}
-
-
-
                 </div>
             ))}
 

@@ -2,6 +2,7 @@ package com.site.ai_service.service;
 
 import com.site.ai_service.client.FinanceClient;
 import com.site.ai_service.client.FinanceData;
+import com.site.ai_service.dto.ResultTable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.tool.annotation.Tool;
@@ -24,6 +25,7 @@ public class FinanceTools {
 
     private static final Logger log = LoggerFactory.getLogger(FinanceTools.class);
     private static final Set<String> STATUSES = Set.of("UPCOMING", "DUE", "OVERDUE", "PAID", "CANCELLED");
+    private static final Set<String> OPEN_STATUSES = Set.of("UPCOMING", "DUE", "OVERDUE");
 
     private final FinanceClient client;
     private final ToolCallRecorder recorder;
@@ -45,6 +47,7 @@ public class FinanceTools {
     public record BudgetReport(int month, int year, String totalSpent, String totalBudget,
                                String overall, String spentWithoutBudget,
                                List<CategoryLine> categories) {}
+
     // ----- The tools -----
 
     @Tool(description = """
@@ -64,9 +67,9 @@ public class FinanceTools {
         Map<Long, String> names = categoryNames();
         LocalDate today = LocalDate.now();
 
-        return client.getBills(filter).content().stream()
+        List<BillInfo> bills = client.getBills(filter).content().stream()
                 // no filter = only bills that still need paying
-                .filter(b -> filter != null || Set.of("UPCOMING", "DUE", "OVERDUE").contains(b.status()))
+                .filter(b -> filter != null || OPEN_STATUSES.contains(b.status()))
                 .map(b -> new BillInfo(
                         b.id(), b.name(), b.amount(), b.dueDate(),
                         ChronoUnit.DAYS.between(today, b.dueDate()),
@@ -74,6 +77,14 @@ public class FinanceTools {
                         names.getOrDefault(b.categoryId(), "Unknown"),
                         "NONE".equals(b.recurrence()) ? "one-time" : b.recurrence().toLowerCase()))
                 .toList();
+
+        recorder.addTable(new ResultTable("Bills",
+                List.of("Bill", "Amount", "Due date", "Status"),
+                bills.stream().map(b -> new ResultTable.Row(
+                        List.of(b.name(), money(b.amount()), String.valueOf(b.dueDate()), b.status()),
+                        "/bills/" + b.id())).toList()));
+
+        return bills;
     }
 
     @Tool(description = """
@@ -100,6 +111,12 @@ public class FinanceTools {
                 .map(c -> c.spent() == null ? BigDecimal.ZERO : c.spent())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
+        recorder.addTable(new ResultTable("Budget",
+                List.of("Category", "Spent", "Budget", "Status"),
+                lines.stream().map(l -> new ResultTable.Row(
+                        List.of(String.valueOf(l.category()), l.spent(), l.budget(), l.status()),
+                        "/budgets")).toList()));
+
         return new BudgetReport(data.month(), data.year(),
                 money(data.totalSpent()), money(data.totalBudget()),
                 difference(data.totalBudget(), data.totalSpent()),
@@ -110,7 +127,15 @@ public class FinanceTools {
     public List<ExpenseInfo> getRecentExpenses() {
         record("getRecentExpenses()");
         Map<Long, String> names = categoryNames();
-        return client.getRecentExpenses().stream()
+        List<FinanceData.Expense> expenses = client.getRecentExpenses();
+
+        recorder.addTable(new ResultTable("Recent expenses",
+                List.of("Description", "Amount", "Date"),
+                expenses.stream().map(e -> new ResultTable.Row(
+                        List.of(String.valueOf(e.description()), money(e.amount()), String.valueOf(e.date())),
+                        "/expenses")).toList()));
+
+        return expenses.stream()
                 .map(e -> new ExpenseInfo(e.description(), e.amount(), e.date(),
                         names.getOrDefault(e.categoryId(), "Unknown")))
                 .toList();
@@ -144,7 +169,6 @@ public class FinanceTools {
         if (s.equals("UPCOMING")) return null;
         return STATUSES.contains(s) ? s : null;
     }
-
 
     private CategoryLine toLine(FinanceData.CategoryStatus c) {
         if (!hasBudget(c)) {

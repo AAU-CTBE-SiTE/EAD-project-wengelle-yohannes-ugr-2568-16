@@ -15,9 +15,8 @@ public class AssistantController {
     public AssistantController(AssistantService assistantService) {
         this.assistantService = assistantService;
     }
-
     @PostMapping("/chat")
     public ChatResponse chat(@Valid @RequestBody ChatRequest request) {
-        return new ChatResponse(assistantService.ask(request.question()));
+        return assistantService.ask(request.question());
     }
 }

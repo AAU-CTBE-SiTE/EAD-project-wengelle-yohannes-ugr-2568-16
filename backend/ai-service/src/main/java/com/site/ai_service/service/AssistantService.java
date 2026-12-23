@@ -1,5 +1,6 @@
 package com.site.ai_service.service;
 
+import com.site.ai_service.dto.ChatResponse;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
 
@@ -11,23 +12,45 @@ public class AssistantService {
     private static final String SYSTEM_PROMPT = """
             You are the assistant inside a personal expense tracker app.
             You help the user understand their own spending, budgets and bills.
-            Be short and clear. Use the user's currency amounts exactly as given.
-            If you don't have the data to answer, say so honestly. Never invent numbers.
-            Today's date is {today}.
+
+            Rules:
+            - Always use the tools to get the user's data. Never guess or invent numbers.
+            - Only use figures that a tool returned. If a tool returns nothing, say so.
+            - Amounts are in Ethiopian birr.
+            - Be short and clear. Use a short list when there are several items.
+            - If the question is not about the user's money, politely say you can only
+              help with their expenses, budgets and bills.
+
+            Today's date is {today}. The current month is {month}.
             """;
 
     private final ChatClient chatClient;
+    private final FinanceTools financeTools;
+    private final ToolCallRecorder recorder;
 
-    // Spring AI creates the ChatClient.Builder, already connected to Ollama
-    public AssistantService(ChatClient.Builder builder) {
+    public AssistantService(ChatClient.Builder builder, FinanceTools financeTools,
+                            ToolCallRecorder recorder) {
         this.chatClient = builder.build();
+        this.financeTools = financeTools;
+        this.recorder = recorder;
     }
 
-    public String ask(String question) {
-        return chatClient.prompt()
-                .system(s -> s.text(SYSTEM_PROMPT).param("today", LocalDate.now().toString()))
-                .user(question)
-                .call()
-                .content();
+    public ChatResponse ask(String question) {
+        recorder.clear();
+        try {
+            LocalDate today = LocalDate.now();
+            String answer = chatClient.prompt()
+                    .system(s -> s.text(SYSTEM_PROMPT)
+                            .param("today", today.toString())
+                            .param("month", String.valueOf(today.getMonthValue())))
+                    .user(question)
+                    .tools(financeTools)        // the model may call these
+                    .call()
+                    .content();
+
+            return new ChatResponse(answer, recorder.getCalls());
+        } finally {
+            recorder.clear();                   // never leak calls into the next request
+        }
     }
 }

@@ -1,0 +1,206 @@
+name: expense-tracker
+
+# Settings shared by the Java services
+x-java-env: &java-env
+  SPRING_PROFILES_ACTIVE: docker
+  CONFIG_SERVER_URL: http://config-server:8888
+  JWT_SECRET: ${JWT_SECRET}
+  TZ: Africa/Addis_Ababa
+  JAVA_TOOL_OPTIONS: -Xmx256m
+
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 30
+  start_period: 30s
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+
+  mongodb:
+    image: mongo:8.0
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      <<: *health
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+
+  ollama:
+    image: ollama/ollama
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      <<: *health
+      test: ["CMD", "ollama", "list"]
+
+  # Downloads the model once, then exits
+  ollama-pull:
+    image: ollama/ollama
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-llama3.2}"]
+    depends_on:
+      ollama: { condition: service_healthy }
+
+  config-server:
+    build: ./backend/config-server
+    image: expense/config-server
+    environment:
+      CONFIG_GIT_URI: ${CONFIG_GIT_URI}
+      JAVA_TOOL_OPTIONS: -Xmx256m
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8888/actuator/health"]
+
+  eureka-server:
+    build: ./backend/eureka-server
+    image: expense/eureka-server
+    environment: *java-env
+    depends_on:
+      config-server: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8761/actuator/health"]
+
+  auth-service:
+    build: ./backend/auth-service
+    image: expense/auth-service
+    environment:
+      <<: *java-env
+      DB_PASSWORD: ${DB_PASSWORD}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      DEMO_USER_EMAIL: ${DEMO_USER_EMAIL}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD}
+    depends_on:
+      config-server: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+      mysql: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8088/actuator/health"]
+
+  expense-service:
+    build: ./backend/expense-service
+    image: expense/expense-service
+    environment:
+      <<: *java-env
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      config-server: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+      mysql: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+
+  category-service:
+    build: ./backend/category-service
+    image: expense/category-service
+    environment:
+      <<: *java-env
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      config-server: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+      mysql: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8085/actuator/health"]
+
+  budget-service:
+    build: ./backend/budget-service
+    image: expense/budget-service
+    environment: *java-env
+    depends_on:
+      config-server: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+      mongodb: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8086/actuator/health"]
+
+  summary-service:
+    build: ./backend/summary-service
+    image: expense/summary-service
+    environment: *java-env
+    depends_on:
+      config-server: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8087/actuator/health"]
+
+  bill-service:
+    build: ./backend/bill-service
+    image: expense/bill-service
+    environment:
+      <<: *java-env
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      config-server: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+      mysql: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8089/actuator/health"]
+
+  ai-service:
+    build: ./backend/ai-service
+    image: expense/ai-service
+    environment:
+      <<: *java-env
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
+    depends_on:
+      config-server: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+      ollama: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8090/actuator/health"]
+
+  api-gateway:
+    build: ./backend/api-gateway
+    image: expense/api-gateway
+    environment:
+      <<: *java-env
+      FRONTEND_ORIGIN: http://localhost:5173
+    ports:
+      - "8083:8083"
+    depends_on:
+      config-server: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+      auth-service: { condition: service_healthy }
+      expense-service: { condition: service_healthy }
+      category-service: { condition: service_healthy }
+      budget-service: { condition: service_healthy }
+      summary-service: { condition: service_healthy }
+      bill-service: { condition: service_healthy }
+      ai-service: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8083/actuator/health"]
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8083}
+    image: expense/frontend
+    ports:
+      - "5173:8080"
+    depends_on:
+      api-gateway: { condition: service_healthy }
+
+volumes:
+  mysql_data:
+  mongo_data:
+  ollama_data:

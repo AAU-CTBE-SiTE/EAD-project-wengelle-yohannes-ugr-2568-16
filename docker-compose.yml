@@ -33,6 +33,11 @@ services:
       <<: *health
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
 
+  jaeger:
+    image: jaegertracing/jaeger:latest
+    ports:
+      - "127.0.0.1:16686:16686"
+
   ollama:
     image: ollama/ollama
     volumes:
